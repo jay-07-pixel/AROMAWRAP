@@ -1,5 +1,23 @@
-import { Facebook, Instagram, Twitter, Youtube, Mail, MapPin } from "lucide-react";
+import { Facebook, Instagram, Youtube, Mail, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+const SOCIAL_LINKS = [
+  {
+    name: "Instagram",
+    href: "https://www.instagram.com/aromawrap.co",
+    icon: Instagram,
+  },
+  {
+    name: "Facebook",
+    href: "https://www.facebook.com/share/16X6n7URwRD/",
+    icon: Facebook,
+  },
+  {
+    name: "YouTube",
+    href: "https://www.youtube.com/@aromawrap_co",
+    icon: Youtube,
+  },
+] as const;
 
 const CONTACT_EMAIL = "contact@sugandhshoppee.com";
 const CONTACT_ADDRESS =
@@ -23,18 +41,24 @@ export const Footer = () => {
               Your trusted source for 100% natural, eco-friendly incense and puja essentials. Handcrafted with pure cow dung and traditional herbs for authentic spiritual experiences.
             </p>
             <div className="flex gap-2">
-              <Button variant="outline" size="icon" className="rounded-full">
-                <Facebook className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="icon" className="rounded-full">
-                <Instagram className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="icon" className="rounded-full">
-                <Twitter className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="icon" className="rounded-full">
-                <Youtube className="h-4 w-4" />
-              </Button>
+              {SOCIAL_LINKS.map(({ name, href, icon: Icon }) => (
+                <Button
+                  key={name}
+                  variant="outline"
+                  size="icon"
+                  className="rounded-full"
+                  asChild
+                >
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={name}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </a>
+                </Button>
+              ))}
             </div>
           </div>
 
