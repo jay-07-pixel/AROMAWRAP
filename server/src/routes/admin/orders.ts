@@ -20,6 +20,7 @@ import {
 import { serializeAdminOrder } from "../../orders/serializer.js";
 import { deleteUploadFile, isLocalUploadUrl } from "../../uploads/paths.js";
 import {
+  correctPendingReason,
   listPendingReasonSuggestions,
   rememberPendingReason,
 } from "../../orders/pendingReasons.js";
@@ -130,7 +131,7 @@ adminOrdersRouter.patch(
 
       const pendingReason =
         status === "PENDING" && typeof statusReason === "string"
-          ? statusReason.trim()
+          ? correctPendingReason(statusReason)
           : null;
 
       const nextCarrier: ShipmentCarrier | null = carrier ?? existing.carrier;

@@ -1694,7 +1694,16 @@ const AdminDashboard = () => {
                             Suggestions from previous updates — click to reuse:
                           </p>
                           <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
-                            {pendingReasonSuggestions.map((suggestion) => (
+                            {pendingReasonSuggestions
+                              .filter((suggestion, index, all) => {
+                                const key = suggestion.reason.trim().toLowerCase();
+                                return (
+                                  all.findIndex(
+                                    (other) => other.reason.trim().toLowerCase() === key
+                                  ) === index
+                                );
+                              })
+                              .map((suggestion) => (
                               <button
                                 key={suggestion.id}
                                 type="button"
