@@ -82,6 +82,18 @@ export const uploadUserProfileImage = async (
   }
 };
 
+export const uploadPackedOrderImage = async (file: File): Promise<string> => {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const response = await apiFetch<ProfileUploadResponse>("/api/uploads/orders", {
+    method: "POST",
+    body: formData,
+  });
+
+  return response.data.url;
+};
+
 export const deleteImage = async (imageUrl: string): Promise<void> => {
   try {
     await apiFetch<DeleteUploadResponse>("/api/uploads/products", {

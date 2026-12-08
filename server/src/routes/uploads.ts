@@ -10,6 +10,7 @@ import {
 import { verifyUploadedImageFile } from "../uploads/verifyImage.js";
 import {
   handleMulterError,
+  orderPackedImageUpload,
   productImagesUpload,
   profileImageUpload,
 } from "../uploads/multer.js";
@@ -172,6 +173,55 @@ uploadsRouter.post(
         isLocalUploadUrl(existingUser.photoUrl, "users")
       ) {
         await deleteUploadFile(existingUser.photoUrl, "users");
+      }
+
+      res.status(201).json({
+        success: true,
+        data: { url },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+uploadsRouter.post(
+  "/orders",
+  requireAdmin,
+  uploadLimiter,
+  (req, res, next) => {
+    orderPackedImageUpload.single("image")(req, res, (error) => {
+      if (error) {
+        res.status(400).json({
+          success: false,
+          error: handleMulterError(error, "Failed to upload packed order image"),
+        });
+        return;
+      }
+      next();
+    });
+  },
+  async (req, res, next) => {
+    try {
+      const file = req.file;
+
+      if (!file) {
+        res.status(400).json({
+          success: false,
+          error: "Packed order image is required",
+        });
+        return;
+      }
+
+      const url = toPublicUrl("orders", file.filename);
+      const isValid = await verifyUploadedImageFile(file.path, file.mimetype);
+      if (!isValid) {
+        await deleteUploadFile(url, "orders").catch(() => false);
+        res.status(400).json({
+          success: false,
+          error: "Uploaded file is not a valid JPG, PNG, or WEBP image",
+        });
+        return;
       }
 
       res.status(201).json({

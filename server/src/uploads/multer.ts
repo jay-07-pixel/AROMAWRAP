@@ -70,6 +70,7 @@ function createUploader(subdir: UploadSubdir) {
 
 export const productImagesUpload = createUploader("products");
 export const profileImageUpload = createUploader("users");
+export const orderPackedImageUpload = createUploader("orders");
 
 export function handleMulterError(
   error: unknown,

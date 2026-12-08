@@ -12,6 +12,7 @@ export const UPLOAD_SUBDIRS = {
   products: "products",
   users: "users",
   categories: "categories",
+  orders: "orders",
 } as const;
 
 export type UploadSubdir = keyof typeof UPLOAD_SUBDIRS;

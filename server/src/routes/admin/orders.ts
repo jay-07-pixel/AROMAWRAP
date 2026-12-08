@@ -4,6 +4,7 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  ShipmentCarrier,
 } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import {
@@ -12,7 +13,12 @@ import {
   updatePaymentReviewSchema,
   type AdminListOrdersQuery,
 } from "../../orders/schemas.js";
+import {
+  carrierDisplayName,
+  resolveTrackingUrl,
+} from "../../orders/shipment.js";
 import { serializeAdminOrder } from "../../orders/serializer.js";
+import { deleteUploadFile, isLocalUploadUrl } from "../../uploads/paths.js";
 import {
   listPendingReasonSuggestions,
   rememberPendingReason,
@@ -99,7 +105,15 @@ adminOrdersRouter.patch(
   async (req, res, next) => {
     try {
       const orderId = getRouteParam(req.params.id);
-      const { status, statusReason } = req.body;
+      const {
+        status,
+        statusReason,
+        packedImageUrl,
+        carrier,
+        carrierName,
+        trackingId,
+        trackingUrl,
+      } = req.body;
 
       const existing = await prisma.order.findUnique({
         where: { id: orderId },
@@ -118,6 +132,70 @@ adminOrdersRouter.patch(
         status === "PENDING" && typeof statusReason === "string"
           ? statusReason.trim()
           : null;
+
+      const nextCarrier: ShipmentCarrier | null = carrier ?? existing.carrier;
+      const nextTrackingId =
+        typeof trackingId === "string" ? trackingId : existing.trackingId;
+      const nextPackedImageUrl =
+        typeof packedImageUrl === "string"
+          ? packedImageUrl
+          : existing.packedImageUrl;
+      const nextCarrierName =
+        nextCarrier === ShipmentCarrier.INDIA_POST
+          ? "India Post"
+          : carrierName?.trim() || existing.carrierName;
+
+      const requiresShipment =
+        status === OrderStatus.SHIPPED ||
+        (status === OrderStatus.DELIVERED &&
+          (!existing.trackingId || !existing.carrier || !existing.packedImageUrl));
+
+      if (requiresShipment) {
+        if (!nextPackedImageUrl) {
+          throw new AppError(
+            400,
+            "Upload a packed parcel photo before marking this order shipped"
+          );
+        }
+        if (!nextCarrier) {
+          throw new AppError(400, "Select India Post or another courier");
+        }
+        if (nextCarrier === ShipmentCarrier.OTHER && !nextCarrierName) {
+          throw new AppError(400, "Enter the courier name");
+        }
+        if (!nextTrackingId) {
+          throw new AppError(400, "Enter the parcel tracking ID");
+        }
+      }
+
+      const keepShipment =
+        status === OrderStatus.SHIPPED ||
+        status === OrderStatus.DELIVERED ||
+        status === OrderStatus.PROCESSING;
+
+      const shipmentData = keepShipment
+        ? {
+            packedImageUrl: nextPackedImageUrl,
+            carrier: nextCarrier,
+            carrierName: carrierDisplayName(nextCarrier, nextCarrierName),
+            trackingId: nextTrackingId,
+            trackingUrl: resolveTrackingUrl(
+              nextCarrier,
+              typeof trackingUrl === "string" ? trackingUrl : existing.trackingUrl
+            ),
+            shippedAt:
+              status === OrderStatus.SHIPPED
+                ? existing.shippedAt ?? new Date()
+                : existing.shippedAt,
+          }
+        : {
+            packedImageUrl: existing.packedImageUrl,
+            carrier: existing.carrier,
+            carrierName: existing.carrierName,
+            trackingId: existing.trackingId,
+            trackingUrl: existing.trackingUrl,
+            shippedAt: existing.shippedAt,
+          };
 
       const movingToCancelled =
         existing.status !== OrderStatus.CANCELLED &&
@@ -158,6 +236,7 @@ adminOrdersRouter.patch(
             status,
             // Customer-visible note while pending; clear once order moves on
             statusReason: pendingReason,
+            ...shipmentData,
           },
           include: {
             items: { orderBy: { id: "asc" } },
@@ -174,6 +253,15 @@ adminOrdersRouter.patch(
 
       if (pendingReason) {
         await rememberPendingReason(pendingReason);
+      }
+
+      if (
+        typeof packedImageUrl === "string" &&
+        existing.packedImageUrl &&
+        existing.packedImageUrl !== packedImageUrl &&
+        isLocalUploadUrl(existing.packedImageUrl, "orders")
+      ) {
+        await deleteUploadFile(existing.packedImageUrl, "orders").catch(() => false);
       }
 
       res.json({

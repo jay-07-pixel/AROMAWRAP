@@ -45,6 +45,12 @@ export function serializeOrder(order: OrderWithItems) {
     onlinePaymentReview: order.onlinePaymentReview,
     paymentRejectionReason: order.paymentRejectionReason,
     statusReason: order.statusReason,
+    packedImageUrl: order.packedImageUrl,
+    carrier: order.carrier,
+    carrierName: order.carrierName,
+    trackingId: order.trackingId,
+    trackingUrl: order.trackingUrl,
+    shippedAt: order.shippedAt,
     upiTransactionRef: order.upiTransactionRef,
     userClaimedPaidAt: order.userClaimedPaidAt,
     shippingAddress: {

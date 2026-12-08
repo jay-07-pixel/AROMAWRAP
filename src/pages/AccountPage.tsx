@@ -19,6 +19,7 @@ import { signIn, signInWithGoogle, signUp, logout, updateUserProfile, addAddress
 import { ApiError } from "@/lib/api";
 import { subscribeToUserOrders } from "@/services/orderService";
 import { AuthDivider, GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { OrderShipmentDetails } from "@/components/OrderShipmentDetails";
 
 /** UPI online flow: messages while admin has not decided yet, or after approve / reject */
 const OrderUPIPaymentNotice = ({ order }: { order: any }) => {
@@ -905,6 +906,7 @@ const AccountPage = () => {
 
                           <OrderPendingReasonNotice order={order} />
                           <OrderUPIPaymentNotice order={order} />
+                          <OrderShipmentDetails order={order} />
 
                           {/* Order Items */}
                           <div className="flex flex-col gap-3 pb-3 border-b">
@@ -943,7 +945,22 @@ const AccountPage = () => {
                               </div>
                             </div>
                             <div className="flex gap-2 w-full sm:w-auto">
-                              <Button variant="outline" size="sm" className="flex-1 sm:flex-none min-h-[40px] text-xs">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="flex-1 sm:flex-none min-h-[40px] text-xs"
+                                disabled={!order.trackingUrl && !order.trackingId}
+                                onClick={() => {
+                                  if (order.trackingUrl) {
+                                    window.open(order.trackingUrl, "_blank", "noopener,noreferrer");
+                                    return;
+                                  }
+                                  toast({
+                                    title: "Tracking not available yet",
+                                    description: "We'll add tracking once your parcel is dispatched.",
+                                  });
+                                }}
+                              >
                                 <Truck className="h-3 w-3 mr-1" />
                                 Track
                               </Button>
@@ -1166,6 +1183,7 @@ const AccountPage = () => {
                         <CardContent className="pt-6">
                           <OrderPendingReasonNotice order={order} />
                           <OrderUPIPaymentNotice order={order} />
+                          <OrderShipmentDetails order={order} />
                           <div className="grid gap-4 mb-4">
                             {order.items.slice(0, 3).map((item: any, idx: number) => (
                               <div

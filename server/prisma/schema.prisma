@@ -20,6 +20,11 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum ShipmentCarrier {
+  INDIA_POST
+  OTHER
+}
+
 enum PaymentMethod {
   COD
   ONLINE
@@ -201,6 +206,12 @@ model Order {
   onlinePaymentReview     OnlinePaymentReview?
   paymentRejectionReason  String?              @db.Text
   statusReason            String?              @db.Text
+  packedImageUrl          String?
+  carrier                 ShipmentCarrier?
+  carrierName             String?              @db.VarChar(80)
+  trackingId              String?              @db.VarChar(64)
+  trackingUrl             String?              @db.VarChar(500)
+  shippedAt               DateTime?
   upiTransactionRef       String?              @db.VarChar(64)
   userClaimedPaidAt       DateTime?
   shippingName            String

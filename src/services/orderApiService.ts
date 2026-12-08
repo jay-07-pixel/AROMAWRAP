@@ -32,6 +32,12 @@ export interface ApiOrder {
   onlinePaymentReview: string | null;
   paymentRejectionReason: string | null;
   statusReason: string | null;
+  packedImageUrl: string | null;
+  carrier: string | null;
+  carrierName: string | null;
+  trackingId: string | null;
+  trackingUrl: string | null;
+  shippedAt: string | null;
   upiTransactionRef: string | null;
   userClaimedPaidAt: string | null;
   shippingAddress: ApiOrderShippingAddress;
@@ -154,20 +160,25 @@ export async function getPendingReasonSuggestionsApi(): Promise<
   return response.data.suggestions;
 }
 
+export interface UpdateOrderStatusPayload {
+  status: string;
+  statusReason?: string;
+  packedImageUrl?: string;
+  carrier?: "INDIA_POST" | "OTHER";
+  carrierName?: string;
+  trackingId?: string;
+  trackingUrl?: string;
+}
+
 export async function updateOrderStatusApi(
   orderId: string,
-  status: string,
-  statusReason?: string
+  payload: UpdateOrderStatusPayload
 ): Promise<ApiAdminOrder> {
-  const body: { status: string; statusReason?: string } = { status };
-  if (statusReason) {
-    body.statusReason = statusReason;
-  }
   const response = await apiFetch<AdminOrderResponse>(
     `/api/admin/orders/${orderId}/status`,
     {
       method: "PATCH",
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     }
   );
   return response.data;

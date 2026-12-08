@@ -77,6 +77,11 @@ import {
   Order,
   type PendingReasonSuggestion,
 } from "@/services/orderService";
+import { uploadPackedOrderImage } from "@/services/uploadService";
+import {
+  INDIA_POST_TRACKING_PAGE,
+  OrderShipmentDetails,
+} from "@/components/OrderShipmentDetails";
 import {
   ANNOUNCEMENT_THEMES,
   getAnnouncementSettings,
@@ -218,6 +223,14 @@ const AdminDashboard = () => {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [newOrderStatus, setNewOrderStatus] = useState<string>("");
   const [statusReason, setStatusReason] = useState("");
+  const [packedImageUrl, setPackedImageUrl] = useState("");
+  const [packedImagePreview, setPackedImagePreview] = useState("");
+  const [packedImageFile, setPackedImageFile] = useState<File | null>(null);
+  const [shipmentCarrier, setShipmentCarrier] = useState<"india_post" | "other" | "">("");
+  const [carrierName, setCarrierName] = useState("");
+  const [trackingId, setTrackingId] = useState("");
+  const [otherTrackingUrl, setOtherTrackingUrl] = useState("");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [pendingReasonSuggestions, setPendingReasonSuggestions] = useState<
     PendingReasonSuggestion[]
   >([]);
@@ -852,6 +865,21 @@ const AdminDashboard = () => {
                                       setEditingOrder(order.orderData);
                                       setNewOrderStatus(order.orderData.status);
                                       setStatusReason(order.orderData.statusReason || "");
+                                      setPackedImageUrl(order.orderData.packedImageUrl || "");
+                                      setPackedImagePreview(order.orderData.packedImageUrl || "");
+                                      setPackedImageFile(null);
+                                      setShipmentCarrier(order.orderData.carrier || "");
+                                      setCarrierName(
+                                        order.orderData.carrier === "india_post"
+                                          ? "India Post"
+                                          : order.orderData.carrierName || ""
+                                      );
+                                      setTrackingId(order.orderData.trackingId || "");
+                                      setOtherTrackingUrl(
+                                        order.orderData.carrier === "india_post"
+                                          ? ""
+                                          : order.orderData.trackingUrl || ""
+                                      );
                                       setIsEditOrderOpen(true);
                                     }}
                                   >
@@ -1410,6 +1438,8 @@ const AdminDashboard = () => {
                     </div>
                   )}
 
+                  <OrderShipmentDetails order={selectedOrder} />
+
                   {/* Order Items */}
                   <div>
                     <h3 className="font-semibold mb-3">Order Items ({selectedOrder.items.length})</h3>
@@ -1609,6 +1639,13 @@ const AdminDashboard = () => {
             if (!open) {
               setEditingOrder(null);
               setStatusReason("");
+              setPackedImageUrl("");
+              setPackedImagePreview("");
+              setPackedImageFile(null);
+              setShipmentCarrier("");
+              setCarrierName("");
+              setTrackingId("");
+              setOtherTrackingUrl("");
             }
           }}
         >
@@ -1688,6 +1725,114 @@ const AdminDashboard = () => {
                     </div>
                   )}
 
+                  {(newOrderStatus === "processing" ||
+                    newOrderStatus === "shipped" ||
+                    newOrderStatus === "delivered") && (
+                    <div className="space-y-4 rounded-lg border border-[#DC143C]/20 bg-[#FFF8F3] p-4">
+                      <div>
+                        <Label htmlFor="packed-image">Packed parcel photo</Label>
+                        <p className="mb-2 text-xs text-muted-foreground">
+                          Customers see this photo of the packed order.
+                          {newOrderStatus === "shipped" ? " Required when shipping." : ""}
+                        </p>
+                        {(packedImagePreview || packedImageUrl) && (
+                          <img
+                            src={packedImagePreview || packedImageUrl}
+                            alt="Packed parcel preview"
+                            className="mb-2 h-36 w-full rounded-md border object-cover"
+                          />
+                        )}
+                        <Input
+                          id="packed-image"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setPackedImageFile(file);
+                            setPackedImagePreview(URL.createObjectURL(file));
+                          }}
+                        />
+                      </div>
+
+                      {newOrderStatus !== "processing" && (
+                        <>
+                          <div className="space-y-2">
+                            <Label>Sent via</Label>
+                            <Select
+                              value={shipmentCarrier}
+                              onValueChange={(value) => {
+                                const next = value as "india_post" | "other";
+                                setShipmentCarrier(next);
+                                if (next === "india_post") {
+                                  setCarrierName("India Post");
+                                  setOtherTrackingUrl("");
+                                }
+                              }}
+                            >
+                              <SelectTrigger className="border-2 focus:border-[#DC143C]">
+                                <SelectValue placeholder="India Post or other courier" />
+                              </SelectTrigger>
+                              <SelectContent position="popper" className="z-[60]">
+                                <SelectItem value="india_post">India Post</SelectItem>
+                                <SelectItem value="other">Other courier</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          {shipmentCarrier === "other" && (
+                            <div className="space-y-2">
+                              <Label htmlFor="carrier-name">Courier name</Label>
+                              <Input
+                                id="carrier-name"
+                                value={carrierName}
+                                onChange={(e) => setCarrierName(e.target.value)}
+                                placeholder="e.g. Delhivery, DTDC, Blue Dart"
+                              />
+                            </div>
+                          )}
+
+                          <div className="space-y-2">
+                            <Label htmlFor="tracking-id">Tracking / consignment ID</Label>
+                            <Input
+                              id="tracking-id"
+                              value={trackingId}
+                              onChange={(e) => setTrackingId(e.target.value)}
+                              placeholder="Paste the tracking ID"
+                              className="font-mono"
+                            />
+                          </div>
+
+                          {shipmentCarrier === "india_post" && (
+                            <p className="text-xs text-muted-foreground">
+                              India Post tracking page (staff and customer can open this and enter the ID):{" "}
+                              <a
+                                href={INDIA_POST_TRACKING_PAGE}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-medium text-[#DC143C] underline"
+                              >
+                                Track on India Post
+                              </a>
+                            </p>
+                          )}
+
+                          {shipmentCarrier === "other" && (
+                            <div className="space-y-2">
+                              <Label htmlFor="tracking-url">Courier tracking link (optional)</Label>
+                              <Input
+                                id="tracking-url"
+                                value={otherTrackingUrl}
+                                onChange={(e) => setOtherTrackingUrl(e.target.value)}
+                                placeholder="https://..."
+                              />
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   <div className="rounded-lg bg-muted/30 p-4">
                     <p className="mb-2 text-sm text-muted-foreground">Current Status:</p>
                     <p className="font-medium">{getStatusBadge(editingOrder.status.charAt(0).toUpperCase() + editingOrder.status.slice(1))}</p>
@@ -1701,6 +1846,7 @@ const AdminDashboard = () => {
                       setIsEditOrderOpen(false);
                       setEditingOrder(null);
                       setStatusReason("");
+                      setPackedImageFile(null);
                     }}
                   >
                     Cancel
@@ -1720,12 +1866,79 @@ const AdminDashboard = () => {
                         return;
                       }
 
+                      const needsShipment =
+                        nextStatus === "shipped" ||
+                        (nextStatus === "delivered" &&
+                          !editingOrder.trackingId &&
+                          !trackingId.trim());
+
+                      if (needsShipment) {
+                        if (!packedImageFile && !packedImageUrl) {
+                          toast({
+                            title: "Packed photo required",
+                            description: "Upload a photo of the packed parcel. Customers will see it.",
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        if (!shipmentCarrier) {
+                          toast({
+                            title: "Courier required",
+                            description: "Select India Post or another courier.",
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        if (shipmentCarrier === "other" && !carrierName.trim()) {
+                          toast({
+                            title: "Courier name required",
+                            description: "Enter the courier name.",
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        if (!trackingId.trim()) {
+                          toast({
+                            title: "Tracking ID required",
+                            description: "Enter the parcel tracking / consignment ID.",
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                      }
+
                       try {
-                        await updateOrderStatus(
-                          editingOrder.id,
-                          nextStatus,
-                          nextStatus === "pending" ? trimmedReason : undefined
-                        );
+                        setIsUpdatingStatus(true);
+                        let nextPackedUrl = packedImageUrl || undefined;
+                        if (packedImageFile) {
+                          nextPackedUrl = await uploadPackedOrderImage(packedImageFile);
+                        }
+
+                        const trimmedTracking = trackingId.trim();
+                        await updateOrderStatus(editingOrder.id, nextStatus, {
+                          statusReason:
+                            nextStatus === "pending" ? trimmedReason : undefined,
+                          packedImageUrl: nextPackedUrl,
+                          carrier: shipmentCarrier || undefined,
+                          carrierName:
+                            shipmentCarrier === "india_post"
+                              ? "India Post"
+                              : carrierName.trim() || undefined,
+                          trackingId: trimmedTracking || undefined,
+                          trackingUrl:
+                            shipmentCarrier === "other" && otherTrackingUrl.trim()
+                              ? otherTrackingUrl.trim()
+                              : undefined,
+                        });
+
+                        const nextCarrierName =
+                          shipmentCarrier === "india_post"
+                            ? "India Post"
+                            : carrierName.trim() || undefined;
+                        const nextTrackingUrl =
+                          shipmentCarrier === "india_post"
+                            ? INDIA_POST_TRACKING_PAGE
+                            : otherTrackingUrl.trim() || undefined;
 
                         setRecentOrders((prevOrders) =>
                           prevOrders.map((order) =>
@@ -1739,6 +1952,11 @@ const AdminDashboard = () => {
                                     status: nextStatus,
                                     statusReason:
                                       nextStatus === "pending" ? trimmedReason : undefined,
+                                    packedImageUrl: nextPackedUrl,
+                                    carrier: shipmentCarrier || order.orderData.carrier,
+                                    carrierName: nextCarrierName,
+                                    trackingId: trimmedTracking || order.orderData.trackingId,
+                                    trackingUrl: nextTrackingUrl || order.orderData.trackingUrl,
                                   },
                                 }
                               : order
@@ -1762,17 +1980,21 @@ const AdminDashboard = () => {
                         setIsEditOrderOpen(false);
                         setEditingOrder(null);
                         setStatusReason("");
+                        setPackedImageFile(null);
                       } catch (error: any) {
                         toast({
                           title: "Update Failed",
                           description: error.message || "Failed to update order status",
                           variant: "destructive",
                         });
+                      } finally {
+                        setIsUpdatingStatus(false);
                       }
                     }}
+                    disabled={isUpdatingStatus}
                     className="bg-[#DC143C] hover:bg-[#801030]"
                   >
-                    Update Status
+                    {isUpdatingStatus ? "Updating..." : "Update Status"}
                   </Button>
                 </DialogFooter>
               </div>

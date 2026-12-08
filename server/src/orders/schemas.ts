@@ -3,7 +3,9 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  ShipmentCarrier,
 } from "@prisma/client";
+import { PACKED_IMAGE_PATH } from "./shipment.js";
 
 const shippingFieldsSchema = z.object({
   shippingName: z.string().trim().min(1).max(200),
@@ -59,10 +61,38 @@ export const createOrderSchema = shippingFieldsSchema
     }
   });
 
+const httpsTrackingUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .max(500)
+  .refine((value) => value.startsWith("https://"), {
+    message: "Tracking link must be an https URL",
+  });
+
 export const updateOrderStatusSchema = z
   .object({
     status: z.nativeEnum(OrderStatus),
     statusReason: z.string().trim().min(1).max(1000).optional(),
+    packedImageUrl: z
+      .string()
+      .trim()
+      .regex(PACKED_IMAGE_PATH, "Invalid packed order image")
+      .optional(),
+    carrier: z.nativeEnum(ShipmentCarrier).optional(),
+    carrierName: z.string().trim().min(1).max(80).optional(),
+    trackingId: z
+      .string()
+      .trim()
+      .min(5)
+      .max(40)
+      .regex(
+        /^[A-Za-z0-9][A-Za-z0-9\s-]{3,38}[A-Za-z0-9]$/,
+        "Enter a valid tracking / consignment ID"
+      )
+      .transform((value) => value.replace(/\s+/g, "").toUpperCase())
+      .optional(),
+    trackingUrl: httpsTrackingUrlSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.status === OrderStatus.PENDING && !data.statusReason) {
@@ -71,6 +101,30 @@ export const updateOrderStatusSchema = z
         message: "Please explain why this order is pending",
         path: ["statusReason"],
       });
+    }
+
+    if (data.status === OrderStatus.SHIPPED) {
+      if (!data.carrier) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Select India Post or another courier",
+          path: ["carrier"],
+        });
+      }
+      if (data.carrier === ShipmentCarrier.OTHER && !data.carrierName) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter the courier name",
+          path: ["carrierName"],
+        });
+      }
+      if (!data.trackingId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter the parcel tracking ID",
+          path: ["trackingId"],
+        });
+      }
     }
   });
 

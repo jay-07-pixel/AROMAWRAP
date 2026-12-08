@@ -47,6 +47,12 @@ export interface Order {
   onlinePaymentReview?: "pending" | "approved" | "rejected";
   paymentRejectionReason?: string;
   statusReason?: string;
+  packedImageUrl?: string;
+  carrier?: "india_post" | "other";
+  carrierName?: string;
+  trackingId?: string;
+  trackingUrl?: string;
+  shippedAt?: OrderTimestamp;
   upiTransactionRef?: string;
   userClaimedPaidAt?: OrderTimestamp;
   createdAt?: OrderTimestamp;
@@ -111,6 +117,14 @@ function mapApiOrder(api: ApiOrder): Order {
       : undefined,
     paymentRejectionReason: api.paymentRejectionReason ?? undefined,
     statusReason: api.statusReason ?? undefined,
+    packedImageUrl: api.packedImageUrl ?? undefined,
+    carrier: api.carrier
+      ? toLowerEnum<NonNullable<Order["carrier"]>>(api.carrier)
+      : undefined,
+    carrierName: api.carrierName ?? undefined,
+    trackingId: api.trackingId ?? undefined,
+    trackingUrl: api.trackingUrl ?? undefined,
+    shippedAt: toTimestampLike(api.shippedAt),
     upiTransactionRef: api.upiTransactionRef ?? undefined,
     userClaimedPaidAt: toTimestampLike(api.userClaimedPaidAt),
     createdAt: toTimestampLike(api.createdAt),
@@ -210,13 +224,32 @@ export const getAllOrders = async (): Promise<Order[]> => {
   }
 };
 
+export interface UpdateOrderShipmentInput {
+  statusReason?: string;
+  packedImageUrl?: string;
+  carrier?: Order["carrier"];
+  carrierName?: string;
+  trackingId?: string;
+  trackingUrl?: string;
+}
+
 export const updateOrderStatus = async (
   id: string,
   status: Order["status"],
-  statusReason?: string
+  shipment?: UpdateOrderShipmentInput
 ): Promise<void> => {
   try {
-    await updateOrderStatusApi(id, toApiOrderStatus(status), statusReason);
+    await updateOrderStatusApi(id, {
+      status: toApiOrderStatus(status),
+      statusReason: shipment?.statusReason,
+      packedImageUrl: shipment?.packedImageUrl,
+      carrier: shipment?.carrier
+        ? (shipment.carrier.toUpperCase() as "INDIA_POST" | "OTHER")
+        : undefined,
+      carrierName: shipment?.carrierName,
+      trackingId: shipment?.trackingId,
+      trackingUrl: shipment?.trackingUrl,
+    });
   } catch (error) {
     console.error("Error updating order status:", error);
     throw error;
