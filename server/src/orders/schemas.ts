@@ -66,8 +66,23 @@ const httpsTrackingUrlSchema = z
   .trim()
   .url()
   .max(500)
-  .refine((value) => value.startsWith("https://"), {
-    message: "Tracking link must be an https URL",
+  .refine((value) => {
+    try {
+      const parsed = new URL(value);
+      const host = parsed.hostname.toLowerCase();
+      return (
+        parsed.protocol === "https:" &&
+        !parsed.username &&
+        !parsed.password &&
+        host.includes(".") &&
+        host !== "localhost" &&
+        !host.endsWith(".localhost")
+      );
+    } catch {
+      return false;
+    }
+  }, {
+    message: "Tracking link must be a public https URL",
   });
 
 export const updateOrderStatusSchema = z

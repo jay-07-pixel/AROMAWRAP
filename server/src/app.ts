@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import path from "path";
 import session from "express-session";
 import helmet from "helmet";
 import { env } from "./lib/env.js";
@@ -9,6 +10,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { apiRouter } from "./routes/index.js";
+import { UPLOAD_SUBDIRS } from "./uploads/config.js";
 
 export function createApp() {
   const app = express();
@@ -50,18 +52,32 @@ export function createApp() {
     })
   );
 
+  const uploadStaticOptions = {
+    dotfiles: "deny" as const,
+    index: false,
+    redirect: false,
+    setHeaders: (res: express.Response) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'none'; img-src 'self'; sandbox"
+      );
+    },
+  };
+
   app.use(
-    "/uploads",
-    express.static(env.uploadDir, {
-      dotfiles: "deny",
-      index: false,
-      redirect: false,
-      setHeaders: (res) => {
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; sandbox");
-      },
-    })
+    "/uploads/orders",
+    (req, res, next) => {
+      if (!req.session?.userId) {
+        res.status(401).json({ success: false, error: "Unauthorized" });
+        return;
+      }
+      next();
+    },
+    express.static(path.join(env.uploadDir, UPLOAD_SUBDIRS.orders), uploadStaticOptions)
   );
+
+  app.use("/uploads", express.static(env.uploadDir, uploadStaticOptions));
   app.use("/api", apiLimiter, csrfOriginCheck, apiRouter);
 
   app.use(notFound);
