@@ -19,7 +19,10 @@ import { signIn, signInWithGoogle, signUp, logout, updateUserProfile, addAddress
 import { ApiError } from "@/lib/api";
 import { subscribeToUserOrders } from "@/services/orderService";
 import { AuthDivider, GoogleSignInButton } from "@/components/GoogleSignInButton";
-import { OrderShipmentDetails } from "@/components/OrderShipmentDetails";
+import {
+  getOrderTrackingUrl,
+  OrderShipmentDetails,
+} from "@/components/OrderShipmentDetails";
 
 /** UPI online flow: messages while admin has not decided yet, or after approve / reject */
 const OrderUPIPaymentNotice = ({ order }: { order: any }) => {
@@ -949,10 +952,11 @@ const AccountPage = () => {
                                 variant="outline"
                                 size="sm"
                                 className="flex-1 sm:flex-none min-h-[40px] text-xs"
-                                disabled={!order.trackingUrl && !order.trackingId}
+                                disabled={!getOrderTrackingUrl(order)}
                                 onClick={() => {
-                                  if (order.trackingUrl) {
-                                    window.open(order.trackingUrl, "_blank", "noopener,noreferrer");
+                                  const url = getOrderTrackingUrl(order);
+                                  if (url) {
+                                    window.open(url, "_blank", "noopener,noreferrer");
                                     return;
                                   }
                                   toast({

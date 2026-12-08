@@ -1,4 +1,5 @@
-import { ExternalLink, Package, Truck } from "lucide-react";
+import { useState } from "react";
+import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const INDIA_POST_TRACKING_PAGE =
@@ -25,7 +26,7 @@ function courierLabel(order: OrderShipmentLike) {
   return order.carrierName?.trim() || "Courier";
 }
 
-function trackUrl(order: OrderShipmentLike) {
+export function getOrderTrackingUrl(order: OrderShipmentLike): string | null {
   if (order.trackingUrl) return order.trackingUrl;
   if (order.carrier === "india_post" || order.carrier === "INDIA_POST") {
     return INDIA_POST_TRACKING_PAGE;
@@ -33,10 +34,16 @@ function trackUrl(order: OrderShipmentLike) {
   return null;
 }
 
-export function OrderShipmentDetails({ order }: { order: OrderShipmentLike }) {
-  if (!hasShipment(order)) return null;
+export function OrderShipmentDetails({
+  order,
+  showPackedImage = false,
+}: {
+  order: OrderShipmentLike;
+  showPackedImage?: boolean;
+}) {
+  const [imageOpen, setImageOpen] = useState(showPackedImage);
 
-  const url = trackUrl(order);
+  if (!hasShipment(order)) return null;
 
   return (
     <div className="mb-3 rounded-lg border border-[#DC143C]/20 bg-[#FFF8F3] p-3 sm:p-4">
@@ -44,7 +51,7 @@ export function OrderShipmentDetails({ order }: { order: OrderShipmentLike }) {
         <Package className="h-4 w-4" />
         Packed & dispatched
       </p>
-      {order.packedImageUrl ? (
+      {order.packedImageUrl && imageOpen ? (
         <a
           href={order.packedImageUrl}
           target="_blank"
@@ -57,6 +64,17 @@ export function OrderShipmentDetails({ order }: { order: OrderShipmentLike }) {
             className="h-40 w-full rounded-md border object-cover sm:h-52"
           />
         </a>
+      ) : null}
+      {order.packedImageUrl && !showPackedImage ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mb-2 h-auto px-0 text-xs text-[#DC143C] hover:bg-transparent hover:text-[#801030]"
+          onClick={() => setImageOpen((open) => !open)}
+        >
+          {imageOpen ? "Hide packed photo" : "View packed photo"}
+        </Button>
       ) : null}
       <div className="space-y-1 text-sm">
         <p>
@@ -72,20 +90,6 @@ export function OrderShipmentDetails({ order }: { order: OrderShipmentLike }) {
           </p>
         ) : null}
       </div>
-      {url ? (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="mt-3 min-h-[40px] border-[#DC143C] text-[#DC143C] hover:bg-[#DC143C] hover:text-white"
-        >
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            <Truck className="mr-1 h-3 w-3" />
-            Track on {courierLabel(order)}
-            <ExternalLink className="ml-1 h-3 w-3" />
-          </a>
-        </Button>
-      ) : null}
     </div>
   );
 }

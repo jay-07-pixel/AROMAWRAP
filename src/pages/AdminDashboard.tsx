@@ -1438,7 +1438,7 @@ const AdminDashboard = () => {
                     </div>
                   )}
 
-                  <OrderShipmentDetails order={selectedOrder} />
+                  <OrderShipmentDetails order={selectedOrder} showPackedImage />
 
                   {/* Order Items */}
                   <div>
